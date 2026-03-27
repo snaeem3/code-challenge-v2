@@ -41,6 +41,7 @@ export default function RestaurantPermitMap() {
 
   const [currentYearData, setCurrentYearData] = useState([])
   const [year, setYear] = useState(2026)
+  const [mapRenderKey, setMapRenderKey] = useState(0)
 
   const maxNumPermits = currentYearData.length > 0 ? Math.max(...currentYearData.map(d => d.num_permits)) : 0
   const totalPermits = currentYearData.reduce((acc, curr) => acc + curr.num_permits, 0)
@@ -55,6 +56,7 @@ export default function RestaurantPermitMap() {
          * TODO: Fetch the data needed to supply to map with data
          */
         setCurrentYearData(data)
+        setMapRenderKey(Date.now())
       })
   }, [yearlyDataEndpoint])
 
@@ -108,7 +110,7 @@ export default function RestaurantPermitMap() {
           <GeoJSON
             data={RAW_COMMUNITY_AREAS}
             onEachFeature={setAreaInteraction}
-            key={year + "_" + maxNumPermits}
+            key={mapRenderKey}
           />
         ) : null}
       </MapContainer>
