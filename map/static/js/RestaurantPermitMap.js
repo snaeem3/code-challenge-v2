@@ -61,10 +61,22 @@ export default function RestaurantPermitMap() {
   }, [yearlyDataEndpoint])
 
 
-  function getColor(percentageOfPermits) {
-    if (percentageOfPermits >= 0.75) return communityAreaColors[3]
-    if (percentageOfPermits >= 0.5) return communityAreaColors[2]
-    if (percentageOfPermits >= 0.25) return communityAreaColors[1]
+  const permitThresholds = React.useMemo(() => {
+    if (currentYearData.length === 0) return { q1: 0, q2: 0, q3: 0 }
+    
+    const permits = currentYearData.map(d => d.num_permits).sort((a,b) => a - b)
+    
+    return {
+      q1: permits[Math.floor(permits.length * 0.25)],
+      q2: permits[Math.floor(permits.length * 0.50)],
+      q3: permits[Math.floor(permits.length * 0.75)]
+    }
+  }, [currentYearData])
+
+  function getColor(numPermits) {
+    if (numPermits >= permitThresholds.q3) return communityAreaColors[3]
+    if (numPermits >= permitThresholds.q2) return communityAreaColors[2]
+    if (numPermits >= permitThresholds.q1) return communityAreaColors[1]
     return communityAreaColors[0]
   }
 
@@ -72,10 +84,9 @@ export default function RestaurantPermitMap() {
     const areaName = feature.properties.community
     const areaData = currentYearData.find(d => d.name === areaName)
     const numPermits = areaData ? areaData.num_permits : 0
-    const percentageOfPermits = maxNumPermits > 0 ? numPermits / maxNumPermits : 0
 
     layer.setStyle({
-      fillColor: getColor(percentageOfPermits),
+      fillColor: getColor(numPermits),
       weight: 1,
       opacity: 1,
       color: "white",
