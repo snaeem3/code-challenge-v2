@@ -41,38 +41,75 @@ export default function RestaurantPermitMap() {
 
   const [currentYearData, setCurrentYearData] = useState([])
   const [year, setYear] = useState(2026)
+  const [mapRenderKey, setMapRenderKey] = useState(0)
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState(null)
+
+  const maxNumPermits = currentYearData.length > 0 ? Math.max(...currentYearData.map(d => d.num_permits)) : 0
+  const totalPermits = currentYearData.reduce((acc, curr) => acc + curr.num_permits, 0)
 
   const yearlyDataEndpoint = `/map-data/?year=${year}`
 
   useEffect(() => {
-    fetch()
-      .then((res) => res.json())
+    setIsLoading(true)
+    setError(null)
+
+    fetch(yearlyDataEndpoint)
+      .then((res) => {
+        if (!res.ok) {
+          throw new Error("Failed to fetch permit data")
+        }
+        return res.json()
+      })
       .then((data) => {
         /**
          * TODO: Fetch the data needed to supply to map with data
          */
+        setCurrentYearData(data)
+        setMapRenderKey(Date.now())
+        setIsLoading(false)
+      })
+      .catch((err) => {
+        console.error("Error fetching map data:", err)
+        setError(err.message)
+        setIsLoading(false)
       })
   }, [yearlyDataEndpoint])
 
 
-  function getColor(percentageOfPermits) {
-    /**
-     * TODO: Use this function in setAreaInteraction to set a community 
-     * area's color using the communityAreaColors constant above
-     */
+  const permitThresholds = React.useMemo(() => {
+    if (currentYearData.length === 0) return { q1: 0, q2: 0, q3: 0 }
+    
+    const permits = currentYearData.map(d => d.num_permits).sort((a,b) => a - b)
+    
+    return {
+      q1: permits[Math.floor(permits.length * 0.25)],
+      q2: permits[Math.floor(permits.length * 0.50)],
+      q3: permits[Math.floor(permits.length * 0.75)]
+    }
+  }, [currentYearData])
+
+  function getColor(numPermits) {
+    if (numPermits >= permitThresholds.q3) return communityAreaColors[3]
+    if (numPermits >= permitThresholds.q2) return communityAreaColors[2]
+    if (numPermits >= permitThresholds.q1) return communityAreaColors[1]
+    return communityAreaColors[0]
   }
 
   function setAreaInteraction(feature, layer) {
-    /**
-     * TODO: Use the methods below to:
-     * 1) Shade each community area according to what percentage of 
-     * permits were issued there in the selected year
-     * 2) On hover, display a popup with the community area's raw 
-     * permit count for the year
-     */
-    layer.setStyle()
-    layer.on("", () => {
-      layer.bindPopup("")
+    const areaName = feature.properties.community
+    const areaData = currentYearData.find(d => d.name === areaName)
+    const numPermits = areaData ? areaData.num_permits : 0
+
+    layer.setStyle({
+      fillColor: getColor(numPermits),
+      weight: 1,
+      opacity: 1,
+      color: "white",
+      fillOpacity: 0.7
+    })
+    layer.on("mouseover", () => {
+      layer.bindPopup(`<strong>${areaName}</strong><br/>Permits: ${numPermits}`)
       layer.openPopup()
     })
   }
@@ -81,12 +118,25 @@ export default function RestaurantPermitMap() {
     <>
       <YearSelect filterVal={year} setFilterVal={setYear} />
       <p className="fs-4">
-        Restaurant permits issued this year: {/* TODO: display this value */}
+        Restaurant permits issued this year: {totalPermits}
       </p>
       <p className="fs-4">
-        Maximum number of restaurant permits in a single area:
-        {/* TODO: display this value */}
+        Maximum number of restaurant permits in a single area:{" "}
+        {maxNumPermits}
       </p>
+
+      {error ? (
+        <div className="alert alert-danger" role="alert">
+          <strong>Error:</strong> {error}
+        </div>
+      ) : null}
+
+      {isLoading ? (
+        <div className="alert alert-info" role="alert">
+           Loading data...
+        </div>
+      ) : null}
+
       <MapContainer
         id="restaurant-map"
         center={[41.88, -87.62]}
@@ -100,7 +150,7 @@ export default function RestaurantPermitMap() {
           <GeoJSON
             data={RAW_COMMUNITY_AREAS}
             onEachFeature={setAreaInteraction}
-            key={maxNumPermits}
+            key={mapRenderKey}
           />
         ) : null}
       </MapContainer>
