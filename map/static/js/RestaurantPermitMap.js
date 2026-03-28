@@ -42,6 +42,8 @@ export default function RestaurantPermitMap() {
   const [currentYearData, setCurrentYearData] = useState([])
   const [year, setYear] = useState(2026)
   const [mapRenderKey, setMapRenderKey] = useState(0)
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState(null)
 
   const maxNumPermits = currentYearData.length > 0 ? Math.max(...currentYearData.map(d => d.num_permits)) : 0
   const totalPermits = currentYearData.reduce((acc, curr) => acc + curr.num_permits, 0)
@@ -49,14 +51,28 @@ export default function RestaurantPermitMap() {
   const yearlyDataEndpoint = `/map-data/?year=${year}`
 
   useEffect(() => {
+    setIsLoading(true)
+    setError(null)
+
     fetch(yearlyDataEndpoint)
-      .then((res) => res.json())
+      .then((res) => {
+        if (!res.ok) {
+          throw new Error("Failed to fetch permit data")
+        }
+        return res.json()
+      })
       .then((data) => {
         /**
          * TODO: Fetch the data needed to supply to map with data
          */
         setCurrentYearData(data)
         setMapRenderKey(Date.now())
+        setIsLoading(false)
+      })
+      .catch((err) => {
+        console.error("Error fetching map data:", err)
+        setError(err.message)
+        setIsLoading(false)
       })
   }, [yearlyDataEndpoint])
 
@@ -108,6 +124,19 @@ export default function RestaurantPermitMap() {
         Maximum number of restaurant permits in a single area:{" "}
         {maxNumPermits}
       </p>
+
+      {error ? (
+        <div className="alert alert-danger" role="alert">
+          <strong>Error:</strong> {error}
+        </div>
+      ) : null}
+
+      {isLoading ? (
+        <div className="alert alert-info" role="alert">
+           Loading data...
+        </div>
+      ) : null}
+
       <MapContainer
         id="restaurant-map"
         center={[41.88, -87.62]}
